@@ -19,6 +19,8 @@ Poredi pet strategija na dnevnim podacima:
 Sve strategije se obučavaju/evaluiraju na istom skupu podataka (npr. SPY i TSLA), uz
 strogo razdvajanje trening/test perioda i bez "gledanja u budućnost" (look-ahead).
 
+U diplomskom radu su startegije evaluirane na fiksnom periodu 01/01/2010 - 30/06/2026.
+
 ## Struktura
 
 ```
