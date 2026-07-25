@@ -41,14 +41,12 @@ results/         # sačuvani modeli, grafici, tabele
 ```bash
 pip install -r requirements.txt
 
-# 1) Obuka agenata na jednom sredstvu
+# 1) Obuka agenata na jednoj akciji (npr. SPY)
 python -m src.train --ticker SPY
 
 # 2) Evaluacija i poređenje svih strategija na test periodu
 python -m src.evaluate --ticker SPY
 ```
-
-Promenom `--ticker TSLA` ponavljaš ceo eksperiment na volatilnijem sredstvu.
 
 ## Napomene
 
