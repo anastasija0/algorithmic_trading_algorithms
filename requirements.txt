@@ -1,0 +1,6 @@
+numpy>=1.26
+pandas>=2.0
+yfinance>=0.2.40
+gymnasium>=0.29
+torch>=2.2
+matplotlib>=3.8

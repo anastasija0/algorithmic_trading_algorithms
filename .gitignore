@@ -1,0 +1,8 @@
+# Untracked direktorijumi
+test_suite/
+verzije/
+
+# Tex fajlovi za diplomski rad
+rad/
+
+# Podaci?? - mozda da zadrzim zbog reproduktibilnosti eksperimenata

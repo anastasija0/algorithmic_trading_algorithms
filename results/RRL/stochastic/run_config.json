@@ -1,0 +1,9 @@
+{
+  "ticker": "SPY",
+  "window": 30,
+  "sharpe_rolling_window": 30,
+  "trading_fees": 0.0005,
+  "reward_type": "diff_sharpe",
+  "rrl_lr": 0.01,
+  "seed": 42
+}
