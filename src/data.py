@@ -1,12 +1,3 @@
-"""
-1: Učitavanje i priprema finansijskih podataka preko yfinance
-
-Pipeline:
-  download -> 
-  feature engineering -> 
-  vremenska podela na train/test skup -> 
-  normalizacija podataka
-"""
 from __future__ import annotations
 
 import time
