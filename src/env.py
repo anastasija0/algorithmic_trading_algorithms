@@ -167,6 +167,8 @@ class TradingEnv(gym.Env):
         else:
             reward = float(np.log(max(1.0 + step_return, 1e-8))) # ??? 
 
+        # BITNO - smestanje informacija u history dict-u!!!
+
         self.history["step_return"].append(step_return)
         self.history["position_held"].append(prev_position)
         self.history["position_taken"].append(new_position)
@@ -188,6 +190,9 @@ class TradingEnv(gym.Env):
     def vrati_istoriju(self) -> dict[str, np.ndarray]:
         f"""
             Pretvara self.history["key"] = [......] u recnik dict["key"] = [...]
+            Kad se odigra bilo koja akcija, info se smesta u self.history dict-u.
+            Da bismo iscrtali i radili sa tim informacijama, pretvaramo nizove u numpy nizove,
+            u samo jednom recniku.
         """
         return {key: np.asarray(values, dtype=float) for key, values in self.history.items()}
 
