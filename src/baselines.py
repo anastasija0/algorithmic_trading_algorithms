@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .env import POSITION_LONG, POSITION_NEUTRAL, POSITION_SHORT, TradingEnv, akcija_za_ciljnu_poziciju
+from .env import POSITION_LONG, POSITION_NEUTRAL, POSITION_SHORT, TradingEnv, vrati_akciju_za_ciljnu_poziciju
 
 
 def odigraj_ciljne_pozicije(env: TradingEnv, positions: np.ndarray) -> dict[str, np.ndarray]:
@@ -14,7 +14,7 @@ def odigraj_ciljne_pozicije(env: TradingEnv, positions: np.ndarray) -> dict[str,
     env.reset() #?? kako smemo ovo ovde
     for ciljna_pozicija in positions: # za Buy&Hold ce da budu 1,1,...1
 
-        action = akcija_za_ciljnu_poziciju(float(ciljna_pozicija)) # za Buy&Hold dobijamo BUY, BUY,..., BUY
+        action = vrati_akciju_za_ciljnu_poziciju(float(ciljna_pozicija)) # za Buy&Hold dobijamo BUY, BUY,..., BUY
 
         _, _, terminated, truncated, _ = env.step(action)
         if terminated or truncated:

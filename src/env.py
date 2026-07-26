@@ -1,19 +1,3 @@
-"""
-Gymnasium okruženje za trgovanje jednim sredstvom.
-
-Dizajn (dnevni nivo, bez look-ahead), usklađeno sa Moody & Saffell (2001):
-  - U koraku t agent bira novu poziciju F_t iz {-1, 0, +1}.
-  - Trading return koristi multiplikativni Moody profit (jedn. 8, bez risk-free stope):
-        (1 + R_t) = (1 + F_{t-1} * z_t) * (1 - δ * |F_t - F_{t-1}|)
-    gde je z_t tržišni prinos za tekući interval, a δ provizija.
-  - Bogatstvo se ažurira multiplikativno:
-        W_t = W_{t-1} * (1 + R_t)
-  - Diskretne akcije: 0=HOLD (F=0), 1=BUY/long (F=+1), 2=SELL/short (F=-1).
-
-Nagrada je konfigurabilna (`reward_type`):
-  - "diff_sharpe": differential Sharpe ratio (Moody & Saffell, 2001)
-  - "log_return": logaritamska transformacija R_t
-"""
 from __future__ import annotations
 
 import gymnasium as gym
@@ -39,14 +23,14 @@ DISCRETE_POSITIONS = {
 
 
 def vrati_apsolutnu_poziciju(action: int) -> float:
-    """Akcija postavlja apsolutnu Moody poziciju F_t ∈ {-1, 0, +1} (ne delta)."""
+    """Zadata akcija postavlja apsolutnu Moody poziciju F_t ∈ {-1, 0, +1} (ne delta)."""
     if action not in DISCRETE_POSITIONS:
         raise ValueError(f"Nepoznata akcija: {action}")
     return DISCRETE_POSITIONS[action]
 
 
-def akcija_za_ciljnu_poziciju(target_position: float) -> int:
-    """Koja akcija postavlja okruženje na željenu ciljnu poziciju F_t."""
+def vrati_akciju_za_ciljnu_poziciju(target_position: float) -> int:
+    """Preduzima akciju koja postavlja okruženje na željenu ciljnu poziciju F_t."""
     if target_position > 0.5:
         return ACTION_BUY
     if target_position < -0.5:
@@ -60,7 +44,7 @@ def multiplikativni_prinos_koraka(
     new_position: float, # F_t
     trading_fees: float, # delta
 ) -> float:
-    """Moody (2001) jedn. (8): (1+R_t) = (1+F_{t-1}z_t)(1-δ|F_t-F_{t-1}|)."""
+    """Moody (2001) jedn. (8): (1+R_t) = (1+F_{t-1}*z_t)(1-δ*|F_t-F_{t-1}|)."""
     trading_cost = trading_fees * abs(new_position - prev_position)
     return (1.0 + prev_position * market_return) * (1.0 - trading_cost) - 1.0
 
