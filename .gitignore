@@ -1,6 +1,7 @@
 # Untracked direktorijumi
 test_suite/
 verzije/
+data/
 
 # Tex fajlovi za diplomski rad
 rad/
