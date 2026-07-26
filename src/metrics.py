@@ -107,6 +107,16 @@ def broj_transakcija(positions: np.ndarray) -> int:
     return int(np.count_nonzero(np.diff(positions) != 0))
 
 
+def niz_uzetih_pozicija(position_taken: np.ndarray, start: float = 0.0) -> np.ndarray:
+    """Puna putanja F_0, F_1, ..., F_T za brojanje transakcija.
+
+    `position_taken` su F_t odluke; početna F_0=0 se dodaje da bi se
+    uračunao i prvi ulazak u poziciju, i poslednja promena.
+    """
+    taken = np.asarray(position_taken, dtype=float)
+    return np.concatenate([[start], taken])
+
+
 def saberi_metrike(returns: np.ndarray, positions: np.ndarray | None = None) -> dict[str, float]:
     """Sve metrike na jednom mestu, za tabelu poređenja."""
     result = {

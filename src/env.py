@@ -21,6 +21,12 @@ DISCRETE_POSITIONS = {
     ACTION_SELL: POSITION_SHORT,
 }
 
+from .data import FEATURE_COLUMNS
+
+DEFAULT_FEATURE_TIME_WINDOW = 30
+DEFAULT_TRADING_FEES = 0.0005
+DEFAULT_REWARD_TYPE = "diff_sharpe"
+DEFAULT_DSR_ETA = 0.04
 
 def vrati_apsolutnu_poziciju(action: int) -> float:
     """Zadata akcija postavlja apsolutnu Moody poziciju F_t ∈ {-1, 0, +1} (ne delta)."""
@@ -56,11 +62,11 @@ class TradingEnv(gym.Env):
     def __init__(
         self,
         df: pd.DataFrame,
-        feature_columns: list[str],
-        window: int = 30, # prozor posmatranja
-        trading_fees: float = 0.0005, # MOZDA MOGU DA MENJAM????
-        reward_type: str = "diff_sharpe", # ili "log_return"
-        dsr_eta: float = 0.04, # differential sharpe ratio - eta coefficient
+        feature_columns: list[str] = FEATURE_COLUMNS,
+        window: int = DEFAULT_FEATURE_TIME_WINDOW, # prozor posmatranja
+        trading_fees: float = DEFAULT_TRADING_FEES, # MOZDA MOGU DA MENJAM????
+        reward_type: str = DEFAULT_REWARD_TYPE, # ili "log_return"
+        dsr_eta: float = DEFAULT_DSR_ETA, # differential sharpe ratio - eta coefficient
     ):
         super().__init__() # nasledjeni konstruktor
         if reward_type not in ("diff_sharpe", "log_return"):
@@ -78,20 +84,19 @@ class TradingEnv(gym.Env):
         self._features = self.df[self.feature_columns].to_numpy(dtype=np.float32)
         self._close = self.df["close"].to_numpy(dtype=np.float64) # cene na kraju svakog dana
     
-        # rt = pt/pt-1 - 1
-        self._market_return = np.empty(len(self._close), dtype=np.float64) # prazni niz za market returne
-        self._market_return[0] = 0.0
-        self._market_return[1:] = self._close[1:] / self._close[:-1] - 1.0 # prvih n-1 elemenata su market returni, poslednji je 0
-        # self._market_return[-1] = 0.0
-
         self.n_steps = len(self.df) # ukupna duzina - svi featuri!!
         if self.n_steps <= self.window + 1:
             raise ValueError("Premalo podataka za zadati prozor (window).")
 
-        n_features = len(self.feature_columns)
+        self.n_features = len(self.feature_columns)
+
+        # rt = pt/pt-1 - 1
+        self._market_return = np.empty(len(self._close), dtype=np.float64) # prazni niz za market returne
+        self._market_return[0] = 0.0
+        self._market_return[1:] = self._close[1:] / self._close[:-1] - 1.0 # prvih n-1 elemenata su market returni, poslednji je 0
 
         # Vektor observacija: svi feature-i iz prozora + trenutna pozicija.
-        obs_dim = self.window * n_features + 1
+        obs_dim = self.window * self.n_features + 1
         self.observation_space = spaces.Box(
             low=-np.inf, high=np.inf, shape=(obs_dim,), dtype=np.float32
         )
@@ -100,20 +105,17 @@ class TradingEnv(gym.Env):
         self._resetuj_stanje()
 
     def _resetuj_stanje(self) -> None:
-        self._t = self.window - 1  # PRVI DAN!! sa punim prozorom - npr 29ti za window=30
+        self._t = self.window - 1  # INDEKS PRVOG DANA!! sa punim prozorom - npr indeks = 29ti za window=30
         self._position = POSITION_NEUTRAL
-        self._portfolio_value = 1.0  # multiplikativni wealth W_t
+        self._portfolio_value = 1.0  # multiplikativno bogatstvo W_t 
         # Eksponencijalni proseci za differential Sharpe ratio.
         self._dsr_a = 0.0
         self._dsr_b = 0.0
         self.history: dict[str, list] = {
-            "step_return": [],
-            # "position" je zadržan zbog kompatibilnosti sa postojećim metrikama.
-            # Po Moody notaciji to je pozicija držana tokom intervala (F_{t-1}) = position_held!!
-            "position": [],
-            "position_held": [],
-            "position_taken": [],
-            "portfolio_value": [],
+            "step_return": [],       # R_t
+            "position_held": [],     # F_{t-1}: pozicija držana tokom intervala
+            "position_taken": [],    # F_t: nova pozicija na kraju intervala
+            "portfolio_value": [],   # W_t
         }
 
     def _opservacije(self) -> np.ndarray:
@@ -166,18 +168,17 @@ class TradingEnv(gym.Env):
             reward = float(np.log(max(1.0 + step_return, 1e-8))) # ??? 
 
         self.history["step_return"].append(step_return)
-        self.history["position"].append(prev_position)
         self.history["position_held"].append(prev_position)
         self.history["position_taken"].append(new_position)
         self.history["portfolio_value"].append(self._portfolio_value)
 
+        # provera kraja pre nego sto izvrsim sledeci korak
         self._t += 1 
         terminated = self._t >= self.n_steps - 1
         truncated = False
         observation_vector = self._opservacije()
         info = {
             "step_return": step_return,
-            "position": prev_position,
             "position_held": prev_position,
             "position_taken": new_position,
             "portfolio_value": self._portfolio_value,

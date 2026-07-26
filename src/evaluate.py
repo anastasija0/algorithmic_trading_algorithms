@@ -27,7 +27,7 @@ from .agents.rrl import RRLAgent
 from .baselines import odigraj_baseline, odigraj_ciljne_pozicije
 from .data import ucitaj_trzisne_podatke
 from .env import TradingEnv, rrl_vremenska_serija
-from .metrics import kriva_kapitala, klizni_sharpe, saberi_metrike
+from .metrics import kriva_kapitala, klizni_sharpe, niz_uzetih_pozicija, saberi_metrike
 
 RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
 MODELS_DIR = RESULTS_DIR / "models"
@@ -134,7 +134,10 @@ def evaluiraj_sve(ticker: str, selected_agents: set[str]) -> dict[str, dict[str,
 def napravi_tabelu_metrika(results: dict[str, dict[str, np.ndarray]]) -> dict[str, dict[str, float]]:
     table = {}
     for name, hist in results.items():
-        table[name] = saberi_metrike(hist["step_return"], hist["position"])
+        table[name] = saberi_metrike(
+            hist["step_return"],
+            niz_uzetih_pozicija(hist["position_taken"]),
+        )
     return table
 
 
