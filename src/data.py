@@ -206,6 +206,8 @@ def _normalizuj(
     test_df: pd.DataFrame,
     feature_columns: list[str],
 ) -> tuple[pd.DataFrame, pd.DataFrame, np.ndarray, np.ndarray]:
+
+    # BITNO!!! mean i std za normalizaciju se racunaju SAMO NAD TRENING SKUPOM, a zatim te vrednosti primenjuju na test skup!!
     mean = train_df[feature_columns].mean().to_numpy() # srednja vrednost za normalizaciju za svako obelezje
     std = train_df[feature_columns].std().to_numpy()
     # Ako je std ~ 0, stavi na 1, nista ne menja u jednacini!! - da li je ovo ok odluka??
@@ -231,6 +233,7 @@ def ucitaj_trzisne_podatke(
     train_df, test_df = _podela_train_test(features, train_end)
 
     mean = std = None
+    # BITNO!!! mean i std za normalizaciju se racunaju SAMO NAD TRENING SKUPOM, a zatim te vrednosti primenjuju na test skup!!
     if normalize:
         train_df, test_df, mean, std = _normalizuj(train_df, test_df, FEATURE_COLUMNS)
 
