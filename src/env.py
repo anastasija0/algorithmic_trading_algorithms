@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 from gymnasium import spaces
 
-# Indeksi akcija za diskretne agente (DQN, REINFORCE)
+# Indeksi akcija za diskretne agente (DQN)
 ACTION_HOLD = 0   # neutralna pozicija F = 0
 ACTION_BUY = 1    # long  F = +1
 ACTION_SELL = 2   # short F = -1

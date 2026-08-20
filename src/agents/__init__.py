@@ -1,1 +1,1 @@
-"""RL agenti: DQN, REINFORCE, RRL."""
+"""RL agenti: DQN, RRL."""

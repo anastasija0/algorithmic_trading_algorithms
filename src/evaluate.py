@@ -3,7 +3,7 @@
 Pokretanje (posle treninga):
     python -m src.evaluate --ticker SPY
 
-Učitava naučene modele, pokreće svih 5 strategija (DQN, REINFORCE, RRL, Buy&Hold,
+Učitava naučene modele, pokreće sve 4 strategije (DQN, RRL, Buy&Hold,
 Trend Following) na test periodu kroz isto okruženje, računa metrike i pravi
 grafike (krive kapitala, krive učenja) i tabelu metrika.
 """
@@ -41,7 +41,7 @@ DEFAULT_CFG = {
     "seed": 42,
 }
 
-AGENT_CHOICES = ["DQN", "REINFORCE", "RRL", "Buy&Hold", "TrendFollowing"]
+AGENT_CHOICES = ["DQN", "RRL", "Buy&Hold", "TrendFollowing"]
 
 
 def ucitaj_konfiguraciju(ticker: str) -> dict:
@@ -62,7 +62,7 @@ def ucitaj_krive_ucenja(ticker: str) -> dict | None:
 
 
 def odigraj_politiku(env: TradingEnv, agent) -> dict[str, np.ndarray]:
-    """Pokreće diskretnog agenta (DQN/REINFORCE) greedy kroz okruženje."""
+    """Pokreće diskretnog agenta (DQN) greedy kroz okruženje."""
     state, _ = env.reset()
     done = False
     while not done:
@@ -102,11 +102,6 @@ def evaluiraj_sve(ticker: str, selected_agents: set[str]) -> dict[str, dict[str,
         dqn = DQNAgent(state_dim, n_actions=3)
         dqn.ucitaj(str(MODELS_DIR / f"{ticker}_dqn.pt"))
         results["DQN"] = odigraj_politiku(napravi_okruzenje(test, fcols, cfg), dqn)
-
-    if "REINFORCE" in selected_agents:
-        rf = REINFORCEAgent(state_dim, n_actions=3)
-        rf.ucitaj(str(MODELS_DIR / f"{ticker}_reinforce.pt"))
-        results["REINFORCE"] = odigraj_politiku(napravi_okruzenje(test, fcols, cfg), rf)
 
     if "RRL" in selected_agents:
         rrl = RRLAgent(
@@ -188,13 +183,7 @@ def nacrtaj_krive_ucenja(curves: dict, ticker: str, path: Path, selected_agents:
     plotted_discrete = []
     if "DQN" in selected_agents and curves.get("dqn"):
         ax.plot(range(1, len(curves["dqn"]) + 1), curves["dqn"], label="DQN", marker="o", ms=3)
-        plotted_discrete.append("DQN")
-    if "REINFORCE" in selected_agents and curves.get("reinforce"):
-        ax.plot(range(1, len(curves["reinforce"]) + 1), curves["reinforce"], label="REINFORCE", marker="s", ms=3)
-        plotted_discrete.append("REINFORCE")
-    ax.set_title(
-        f"Trening: {' i '.join(plotted_discrete)}" if plotted_discrete else "Trening: DQN / REINFORCE (nema podataka)"
-    )
+    ax.set_title("Trening: DQN" if ima_dqn else "Trening: DQN (nema podataka)")
     ax.set_xlabel("Epizoda")
     ax.set_ylabel("Vrednost portfolija na kraju epizode (trening)")
     if ax.lines:
