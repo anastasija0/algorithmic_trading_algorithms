@@ -502,3 +502,9 @@ results/REINFORCE/model.pt
 results/REINFORCE/run_config.json
 results/REINFORCE/test_history.npz
 results/models/SPY_reinforce.pt
+src/__pycache__/baselines.cpython-312.pyc
+src/__pycache__/data.cpython-312.pyc
+src/__pycache__/env.cpython-312.pyc
+src/__pycache__/evaluate.cpython-312.pyc
+src/__pycache__/metrics.cpython-312.pyc
+__pycache__/run_dqn_phases.cpython-312.pyc
