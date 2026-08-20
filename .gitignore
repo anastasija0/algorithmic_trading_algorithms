@@ -2,6 +2,7 @@
 test_suite/
 verzije/
 data/
+src/__pycache__/
 
 # Tex fajlovi za diplomski rad
 rad/
