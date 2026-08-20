@@ -21,18 +21,27 @@ DISCRETE_POSITIONS = {
     ACTION_SELL: POSITION_SHORT,
 }
 
+# Dve akcije: samo flat / long (bez shorta). Koristi se u DQN ablaciji A2.
+DISCRETE_POSITIONS_LONG_FLAT = {
+    ACTION_HOLD: POSITION_NEUTRAL,
+    ACTION_BUY: POSITION_LONG,
+}
+
 from .data import FEATURE_COLUMNS
 
 DEFAULT_FEATURE_TIME_WINDOW = 30
 DEFAULT_TRADING_FEES = 0.0005
 DEFAULT_REWARD_TYPE = "diff_sharpe"
 DEFAULT_DSR_ETA = 0.04
+REWARD_TYPES = ("diff_sharpe", "log_return", "step_return")
 
-def vrati_apsolutnu_poziciju(action: int) -> float:
-    """Zadata akcija postavlja apsolutnu Moody poziciju F_t ∈ {-1, 0, +1} (ne delta)."""
-    if action not in DISCRETE_POSITIONS:
-        raise ValueError(f"Nepoznata akcija: {action}")
-    return DISCRETE_POSITIONS[action]
+
+def vrati_apsolutnu_poziciju(action: int, n_actions: int = 3) -> float:
+    """Zadata akcija postavlja apsolutnu Moody poziciju (ne delta)."""
+    mapping = DISCRETE_POSITIONS if n_actions >= 3 else DISCRETE_POSITIONS_LONG_FLAT
+    if action not in mapping:
+        raise ValueError(f"Nepoznata akcija {action} za n_actions={n_actions}")
+    return mapping[action]
 
 
 def vrati_akciju_za_ciljnu_poziciju(target_position: float) -> int:
@@ -63,23 +72,31 @@ class TradingEnv(gym.Env):
         self,
         df: pd.DataFrame,
         feature_columns: list[str] = FEATURE_COLUMNS,
-        window: int = DEFAULT_FEATURE_TIME_WINDOW, # prozor posmatranja
-        trading_fees: float = DEFAULT_TRADING_FEES, # MOZDA MOGU DA MENJAM????
-        reward_type: str = DEFAULT_REWARD_TYPE, # ili "log_return"
-        dsr_eta: float = DEFAULT_DSR_ETA, # differential sharpe ratio - eta coefficient
+        window: int = DEFAULT_FEATURE_TIME_WINDOW,
+        trading_fees: float = DEFAULT_TRADING_FEES,
+        reward_type: str = DEFAULT_REWARD_TYPE,
+        dsr_eta: float = DEFAULT_DSR_ETA,
+        n_actions: int = 3,
+        switch_penalty: float = 0.0,
+        include_dsr_state: bool = False,
     ):
-        super().__init__() # nasledjeni konstruktor
-        if reward_type not in ("diff_sharpe", "log_return"):
+        super().__init__()
+        if reward_type not in REWARD_TYPES:
             raise ValueError(f"Nepoznat reward_type: {reward_type}")
+        if n_actions not in (2, 3):
+            raise ValueError("n_actions mora biti 2 (flat/long) ili 3 (flat/long/short).")
         if "close" not in df.columns:
             raise ValueError("DataFrame mora imati kolonu 'close'.")
 
-        self.df = df.reset_index(drop=True) # resetuje indeks DataFrame-a na obične brojeve 0, 1, 2, 3, ... i baca stari indeks (datume).
+        self.df = df.reset_index(drop=True)
         self.feature_columns = list(feature_columns)
         self.window = int(window)
         self.trading_fees = float(trading_fees)
         self.reward_type = reward_type
         self.dsr_eta = float(dsr_eta)
+        self.n_actions = int(n_actions)
+        self.switch_penalty = float(switch_penalty)
+        self.include_dsr_state = bool(include_dsr_state)
 
         self._features = self.df[self.feature_columns].to_numpy(dtype=np.float32)
         self._close = self.df["close"].to_numpy(dtype=np.float64) # cene na kraju svakog dana
@@ -95,12 +112,15 @@ class TradingEnv(gym.Env):
         self._market_return[0] = 0.0
         self._market_return[1:] = self._close[1:] / self._close[:-1] - 1.0 # prvih n-1 elemenata su market returni, poslednji je 0
 
-        # Vektor observacija: svi feature-i iz prozora + trenutna pozicija.
-        obs_dim = self.window * self.n_features + 1
+        # Vektor observacija: feature-i iz prozora + pozicija (+ opciono A, B za DSR).
+        self.feature_dim = self.window * self.n_features
+        obs_dim = self.feature_dim + 1
+        if self.include_dsr_state:
+            obs_dim += 2
         self.observation_space = spaces.Box(
             low=-np.inf, high=np.inf, shape=(obs_dim,), dtype=np.float32
         )
-        self.action_space = spaces.Discrete(3)
+        self.action_space = spaces.Discrete(self.n_actions)
 
         self._resetuj_stanje()
 
@@ -119,9 +139,11 @@ class TradingEnv(gym.Env):
         }
 
     def _opservacije(self) -> np.ndarray:
-        # u startu ce da bude [0:30] sto je bas 0,1,...,29!!
         win = self._features[self._t - self.window + 1 : self._t + 1].flatten()
-        return np.append(win, np.float32(self._position)).astype(np.float32)
+        parts = [win, np.array([self._position], dtype=np.float32)]
+        if self.include_dsr_state:
+            parts.append(np.array([self._dsr_a, self._dsr_b], dtype=np.float32))
+        return np.concatenate(parts).astype(np.float32)
 
     def _diferencijalni_sharpe(self, r: float) -> float:
         """D_t = (B*dA - 0.5*A*dB) / (B - A^2)^{3/2}, uz EMA ažuriranje A,B."""
@@ -149,8 +171,7 @@ class TradingEnv(gym.Env):
             observation_vector, reward, terminated, truncated, info
         """
         prev_position = self._position  # F_{t-1}
-        # pretvara BUY, HOLD, SELL u diskretne pozicije
-        new_position = vrati_apsolutnu_poziciju(int(action))  # F_t
+        new_position = vrati_apsolutnu_poziciju(int(action), n_actions=self.n_actions)
 
         market_r = self._market_return[self._t]
         # Moody (2001), jedn. (8): (1+R_t) = (1+F_{t-1}z_t)(1-δ|F_t-F_{t-1}|)
@@ -164,8 +185,14 @@ class TradingEnv(gym.Env):
 
         if self.reward_type == "diff_sharpe":
             reward = self._diferencijalni_sharpe(step_return)
+        elif self.reward_type == "step_return":
+            reward = float(step_return)
         else:
-            reward = float(np.log(max(1.0 + step_return, 1e-8))) # ??? 
+            reward = float(np.log(max(1.0 + step_return, 1e-8)))
+
+        # Regularizacija učenja: kažnjava promenu pozicije, NE ulazi u W_t.
+        if self.switch_penalty > 0.0:
+            reward -= self.switch_penalty * abs(new_position - prev_position) 
 
         # BITNO - smestanje informacija u history dict-u!!!
 
