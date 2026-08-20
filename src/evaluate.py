@@ -22,7 +22,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from .agents.dqn import DQNAgent
-from .agents.reinforce import REINFORCEAgent
 from .agents.rrl import RRLAgent
 from .baselines import odigraj_baseline, odigraj_ciljne_pozicije
 from .data import ucitaj_trzisne_podatke
@@ -66,7 +65,9 @@ def odigraj_politiku(env: TradingEnv, agent) -> dict[str, np.ndarray]:
     state, _ = env.reset()
     done = False
     while not done:
-        action = agent.izaberi_akciju(state, greedy=True)
+        action = agent.izaberi_akciju(
+            state, greedy=True, current_position=getattr(env, "_position", None)
+        )
         state, _, terminated, truncated, _ = env.step(action)
         done = terminated or truncated
     return env.vrati_istoriju()
@@ -77,10 +78,11 @@ def napravi_okruzenje(df, feature_columns, cfg) -> TradingEnv:
         df,
         feature_columns,
         window=cfg["window"],
-        trading_fees=cfg["trading_fees"],
-        reward_type=cfg["reward_type"],
-        # continuous=continuous,
-        # position_bounds=position_bounds,
+        trading_fees=cfg.get("trading_fees", 0.0005),
+        reward_type=cfg.get("reward_type", "diff_sharpe"),
+        n_actions=int(cfg.get("n_actions", 3)),
+        switch_penalty=float(cfg.get("switch_penalty", 0.0)),
+        include_dsr_state=bool(cfg.get("include_dsr_state", False)),
     )
 
 
@@ -93,12 +95,8 @@ def evaluiraj_sve(ticker: str, selected_agents: set[str]) -> dict[str, dict[str,
     results: dict[str, dict[str, np.ndarray]] = {}
 
     # --- RL agenti ---
-    need_discrete_policy = bool({"DQN", "REINFORCE"} & selected_agents)
-    state_dim = None
-    if need_discrete_policy:
-        state_dim = napravi_okruzenje(test, fcols, cfg).observation_space.shape[0]
-
     if "DQN" in selected_agents:
+        state_dim = napravi_okruzenje(test, fcols, cfg).observation_space.shape[0]
         dqn = DQNAgent(state_dim, n_actions=3)
         dqn.ucitaj(str(MODELS_DIR / f"{ticker}_dqn.pt"))
         results["DQN"] = odigraj_politiku(napravi_okruzenje(test, fcols, cfg), dqn)
@@ -180,8 +178,8 @@ def nacrtaj_krive_ucenja(curves: dict, ticker: str, path: Path, selected_agents:
         return
     fig, axes = plt.subplots(1, 2, figsize=(13, 5))
     ax = axes[0]
-    plotted_discrete = []
-    if "DQN" in selected_agents and curves.get("dqn"):
+    ima_dqn = "DQN" in selected_agents and curves.get("dqn")
+    if ima_dqn:
         ax.plot(range(1, len(curves["dqn"]) + 1), curves["dqn"], label="DQN", marker="o", ms=3)
     ax.set_title("Trening: DQN" if ima_dqn else "Trening: DQN (nema podataka)")
     ax.set_xlabel("Epizoda")
